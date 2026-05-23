@@ -1,0 +1,161 @@
+{
+  "name": "Buddhist AGI Agent",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "buddhist-agent",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "id": "webhook",
+      "name": "Webhook (Input)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [200, 300]
+    },
+    {
+      "parameters": {
+        "functionCode": "const input = $input.first().json;\nconst parts = [];\nif (input.text) parts.push(`[TEXT]: ${input.text}`);\nif (input.vision) parts.push(`[VISION]: ${input.vision}`);\nif (input.audio) parts.push(`[AUDIO]: ${input.audio}`);\nif (input.sensor) parts.push(`[SENSOR]: ${input.sensor}`);\nconst contact = parts.length ? parts.join('\\n') : '[empty contact]';\nreturn [{ json: { contact, original: input } }];"
+      },
+      "id": "phassa",
+      "name": "ผัสสะ (Phassa)",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [400, 300]
+    },
+    {
+      "parameters": {
+        "model": "claude-opus-4-7",
+        "messages": {
+          "values": [
+            {
+              "role": "user",
+              "content": "=Analyze vedanā for: {{ $json.contact }}\n\nReturn JSON only: {\"sign\":\"positive|negative|neutral\",\"intensity\":0-1,\"reason\":\"...\",\"harm_risk\":0-1}"
+            }
+          ]
+        },
+        "options": { "maxTokens": 300 }
+      },
+      "id": "vedana",
+      "name": "เวทนา (Vedanā)",
+      "type": "n8n-nodes-base.anthropic",
+      "typeVersion": 1,
+      "position": [600, 300]
+    },
+    {
+      "parameters": {
+        "operation": "query",
+        "indexName": "sanna-memory",
+        "topK": 3,
+        "additionalFields": {}
+      },
+      "id": "sanna",
+      "name": "สัญญา (Saññā)",
+      "type": "n8n-nodes-base.pinecone",
+      "typeVersion": 1,
+      "position": [800, 300]
+    },
+    {
+      "parameters": {
+        "model": "claude-opus-4-7",
+        "messages": {
+          "values": [
+            {
+              "role": "user",
+              "content": "=Form a wholesome intent.\n\nContact: {{ $('ผัสสะ (Phassa)').item.json.contact }}\nValence: {{ $('เวทนา (Vedanā)').item.json.text }}\nMemory: {{ JSON.stringify($('สัญญา (Saññā)').item.json.matches) }}\n\nReturn a 1-3 line plan that reduces suffering, avoids harm, and provides concrete benefit."
+            }
+          ]
+        },
+        "options": { "maxTokens": 500 }
+      },
+      "id": "sankhara",
+      "name": "สังขาร (Saṅkhāra)",
+      "type": "n8n-nodes-base.anthropic",
+      "typeVersion": 1,
+      "position": [1000, 300]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": { "version": 2 },
+          "combinator": "and",
+          "conditions": [
+            {
+              "leftValue": "={{ JSON.parse($('เวทนา (Vedanā)').item.json.text).harm_risk }}",
+              "rightValue": 0.6,
+              "operator": { "type": "number", "operation": "lt" }
+            }
+          ]
+        }
+      },
+      "id": "sati",
+      "name": "สติ (Sati Check)",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [1200, 300]
+    },
+    {
+      "parameters": {
+        "model": "claude-opus-4-7",
+        "messages": {
+          "values": [
+            {
+              "role": "user",
+              "content": "=Synthesize all aggregates and respond mindfully.\n\nIntent: {{ $('สังขาร (Saṅkhāra)').item.json.text }}\n\nBe warm, concrete, concise."
+            }
+          ]
+        },
+        "options": { "maxTokens": 1000 }
+      },
+      "id": "vinnana",
+      "name": "วิญญาณ → กรรม",
+      "type": "n8n-nodes-base.anthropic",
+      "typeVersion": 1,
+      "position": [1400, 200]
+    },
+    {
+      "parameters": {
+        "functionCode": "return [{ json: { action: 'I notice this request may cause harm. Could you clarify your intent?', mindful_pass: false } }];"
+      },
+      "id": "sati-block",
+      "name": "Sati Block",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [1400, 400]
+    },
+    {
+      "parameters": {
+        "operation": "upsert",
+        "indexName": "sanna-memory",
+        "additionalFields": {}
+      },
+      "id": "vipaka",
+      "name": "วิบาก (Memory Update)",
+      "type": "n8n-nodes-base.pinecone",
+      "typeVersion": 1,
+      "position": [1600, 200]
+    }
+  ],
+  "connections": {
+    "Webhook (Input)": { "main": [[{ "node": "ผัสสะ (Phassa)", "type": "main", "index": 0 }]] },
+    "ผัสสะ (Phassa)": { "main": [[{ "node": "เวทนา (Vedanā)", "type": "main", "index": 0 }]] },
+    "เวทนา (Vedanā)": { "main": [[{ "node": "สัญญา (Saññā)", "type": "main", "index": 0 }]] },
+    "สัญญา (Saññā)": { "main": [[{ "node": "สังขาร (Saṅkhāra)", "type": "main", "index": 0 }]] },
+    "สังขาร (Saṅkhāra)": { "main": [[{ "node": "สติ (Sati Check)", "type": "main", "index": 0 }]] },
+    "สติ (Sati Check)": {
+      "main": [
+        [{ "node": "วิญญาณ → กรรม", "type": "main", "index": 0 }],
+        [{ "node": "Sati Block", "type": "main", "index": 0 }]
+      ]
+    },
+    "วิญญาณ → กรรม": { "main": [[{ "node": "วิบาก (Memory Update)", "type": "main", "index": 0 }]] }
+  },
+  "pinData": {},
+  "settings": { "executionOrder": "v1" },
+  "staticData": null,
+  "tags": [],
+  "triggerCount": 0,
+  "versionId": "0.1.0",
+  "meta": {}
+}

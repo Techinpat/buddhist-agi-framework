@@ -1,0 +1,40 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.coverage
+htmlcov/
+.tox/
+dist/
+build/
+
+# Env
+.env
+.venv/
+venv/
+env/
+
+# Data
+buddhist_memory/
+*.sqlite
+*.db
+logs/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+.DS_Store
+
+# Node (demo)
+node_modules/
+.next/
+out/
+
+# Paper
+paper/*.pdf
+paper/*.aux
+paper/*.log
+paper/*.out

@@ -1,0 +1,28 @@
+services:
+  agent:
+    build: .
+    env_file: .env
+    volumes:
+      - ./data:/data
+    stdin_open: true
+    tty: true
+
+  demo-api:
+    build:
+      context: .
+      dockerfile: demo/backend/Dockerfile
+    env_file: .env
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./data:/data
+
+  demo-web:
+    build:
+      context: ./demo/frontend
+    ports:
+      - "3000:3000"
+    depends_on:
+      - demo-api
+    environment:
+      NEXT_PUBLIC_API_URL: http://localhost:8000
